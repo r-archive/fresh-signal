@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRESH SIGNAL 앱</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 팀이 피그마에서 정한 '최종' 앱 UI를 그대로 옮긴 실제로 눌러 보는 프로토타입
+   IDEA: 공용 냉장고 속 보관통 — 잎 각도(90°/55°/10°)와 LED 색이 상태를 말한다
+   PICTURE: 폰 화면 자체(390×844). 넓은 화면에선 옆에 화면 목록·시연 도구
+   COLOUR and TYPE: 피그마 토큰 그대로 — 초록 #0E9F5C, 잉크 #191F28, 바탕 #F2F4F6 / Inter + Noto Sans KR
+   LAYOUT: 데스크톱은 폰 프레임을 화면 높이에 맞춰 축소, 500px 이하는 꽉 찬 앱 */
+:root{color-scheme:light dark;--stage:light-dark(#dfe3e8,#0e1013);--stage-ink:light-dark(#4e5968,#aab3bd);--stage-head:light-dark(#191f28,#f2f4f6);--stage-card:light-dark(#ffffff,#1a1d22);--stage-line:light-dark(#d5dae0,#2a2f36);
+--g:#0e9f5c;--ink:#191f28;--sub:#6b7684;--mute:#8b95a1;--faint:#b0b8c1;--line:#e5e8eb;--bg:#f2f4f6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--stage);font-family:Inter,"Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",system-ui,sans-serif;color:var(--ink);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
+img{display:block}
+p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- stage + side panel ---------- */
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:56px;padding:20px}
+.side{display:none;width:260px;color:var(--stage-ink);font-size:14px;line-height:1.55}
+@media (min-width:980px){.side{display:block}}
+.side .brand{color:var(--g)}
+.side h1{margin:10px 0 6px;color:var(--stage-head);font-size:28px;line-height:1.2;letter-spacing:-.8px}
+.side h2{margin:22px 0 8px;color:var(--stage-head);font-size:13px}
+.side-list{display:grid;gap:4px}
+.side-list button,.side-tools button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:40px;padding:8px 12px;border-radius:12px;background:var(--stage-card);border:1px solid var(--stage-line);color:var(--stage-head);font-weight:500;text-align:left}
+.side-list button[aria-current=true]{border-color:var(--g);box-shadow:inset 0 0 0 1px var(--g)}
+.side-list small{color:var(--stage-ink);font-weight:500}
+.side-tools{display:grid;gap:6px}
+.side-note{margin-top:14px;font-size:12px}
+.console{display:grid;gap:6px}
+.devstate{display:flex;align-items:center;gap:8px;color:var(--stage-head);font-weight:500;font-size:13px}
+.devstate .dot{width:8px;height:8px;border-radius:4px;background:#b0b8c1;flex:none}.devstate .dot.on{background:var(--g)}
+.devlog{height:132px;overflow-y:auto;padding:8px 10px;border-radius:12px;background:var(--stage-card);border:1px solid var(--stage-line);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--stage-ink)}
+.devlog .out{color:var(--g);font-weight:700}
+.devform{display:flex;gap:6px}
+.devform input{flex:1;min-height:38px;padding:0 12px;border-radius:12px;border:1px solid var(--stage-line);background:var(--stage-card);color:var(--stage-head);font:13px ui-monospace,Menlo,Consolas,monospace}
+.devform button{min-height:38px;padding:0 14px;border-radius:12px;background:var(--g);color:#fff;font-weight:700;font-size:13px}
+.quick{display:flex;flex-wrap:wrap;gap:4px}
+.quick button{min-height:32px;padding:0 10px;border-radius:99px;border:1px solid var(--stage-line);background:var(--stage-card);color:var(--stage-head);font:12px ui-monospace,Menlo,Consolas,monospace}
+.side{max-height:100%;overflow-y:auto}
+
+/* ---------- device ---------- */
+.device{position:relative;flex:none;width:390px;height:844px;border-radius:48px;overflow:hidden;background:var(--bg);box-shadow:0 30px 80px rgba(16,24,40,.22),0 0 0 10px #10141a,0 0 0 11px #2a3038;transform-origin:center;display:flex;flex-direction:column}
+@media (max-width:500px){.toast{top:16px}.stage{padding:0}.device{width:100vw;height:100dvh;border-radius:0;box-shadow:none;transform:none!important}.sb{height:12px!important}.sb>*{display:none}}
+.sb{flex:none;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 26px 0 32px;font-weight:700;font-size:16px;letter-spacing:-.32px;line-height:1.3}
+.screen{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}
+.screen>div{min-height:100%;display:flex;flex-direction:column}
+.screen>div>*{flex:none}
+.view{animation:enter .22s ease-out}
+@keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.pad{padding:0 20px}.pad16{padding:0 16px}
+.col{display:flex;flex-direction:column}
+.row{display:flex;align-items:center}
+.between{justify-content:space-between}
+.nowrap{white-space:nowrap}
+
+/* type */
+.brand{display:flex;align-items:center;gap:6px;color:var(--g);font-weight:700;font-size:12px;letter-spacing:-.36px;line-height:1.4}
+.h26{font-size:26px;font-weight:700;line-height:1.4;letter-spacing:-.78px;white-space:nowrap}
+.h26.t{line-height:1.3;letter-spacing:-1.04px}
+.navbar{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
+.navbar .ttl{font-size:16px;font-weight:700;letter-spacing:-.32px;line-height:1.4}
+.navbar .ix{width:24px;height:24px}
+.navbar .step{font-size:13px;font-weight:700;color:var(--mute);letter-spacing:-.26px}
+
+/* buttons */
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:54px;border-radius:16px;font-size:16px;font-weight:700;letter-spacing:-.32px;line-height:1.4}
+.btn.primary{background:var(--g);color:#fff}
+.btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.blue{background:#1d4ed8;color:#fff}
+.bottom{position:absolute;left:0;right:0;bottom:0;background:var(--bg);padding:12px 20px 34px;display:flex;flex-direction:column;gap:10px;z-index:3}
+.circle-add{width:44px;height:44px;border-radius:22px;background:var(--g);display:grid;place-items:center;flex:none}
+
+/* chips */
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.chip{flex:none;padding:8px 14px;border-radius:99px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:700;letter-spacing:-.26px;line-height:1.4;color:#4e5968}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip.dk{color:var(--ink);line-height:1.3}
+.chip.dk.on{color:#fff}
+
+/* status pill */
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 8px;border-radius:99px;font-size:12px;font-weight:700;letter-spacing:-.24px;line-height:1.35;white-space:nowrap}
+.pill.fresh{background:#d6f3df;color:#17693a}.pill.caution{background:#fff0b3;color:#7a5a00}.pill.expired{background:#ffe1e1;color:#c02a2a}.pill.share{background:#dce9ff;color:#1d4ed8}
+
+/* tab bar */
+.tabbar{position:absolute;left:16px;right:16px;bottom:22px;height:72px;border-radius:36px;background:#fff;filter:drop-shadow(0 8px 12px rgba(26,31,41,.08));display:flex;align-items:center;padding:0 10px;z-index:3}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;letter-spacing:-.21px;line-height:1.3;font-weight:500;color:var(--faint);min-height:44px;justify-content:center}
+.tab.on{color:var(--ink);font-weight:700}
+.tab-mid{flex:1;display:flex;justify-content:center}
+.fab{width:56px;height:56px;border-radius:28px;background:var(--g);display:grid;place-items:center}
+
+/* sheets + toast */
+.scrim{position:absolute;inset:0;background:rgba(17,22,29,.38);opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+.scrim.open{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:24px 24px 0 0;padding:10px 20px 30px;transform:translateY(100%);transition:transform .25s ease;z-index:11;max-height:86%;overflow-y:auto}
+.scrim.open+.sheet{transform:none}
+.grab{width:40px;height:4px;border-radius:2px;background:#d5dae0;margin:0 auto 16px}
+.sheet h3{margin:0 0 6px;font-size:20px;letter-spacing:-.6px;line-height:1.35}
+.sheet .desc{color:var(--sub);font-size:14px;line-height:1.55;letter-spacing:-.28px;margin-bottom:18px}
+.toast{position:absolute;left:50%;top:58px;transform:translate(-50%,-12px);background:rgba(25,31,40,.94);color:#fff;font-size:14px;font-weight:500;letter-spacing:-.28px;padding:11px 18px;border-radius:99px;opacity:0;transition:.22s;z-index:12;white-space:nowrap;pointer-events:none;max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- 01 연결 ---------- */
+.screen>div>.connect{flex:1;display:flex;flex-direction:column}
+.connect .top{flex:1;display:flex;flex-direction:column;align-items:center;padding:36px 20px 24px;position:relative}
+.hero{position:relative;width:288px;height:240px;margin-top:70px}
+.hero .glow{position:absolute;left:50%;top:-86px;margin-left:-195px;pointer-events:none}
+.hero .art{position:relative}
+.legend{display:flex;gap:8px;margin-top:16px;position:relative}
+.legend span{display:flex;align-items:center;gap:6px;background:#fff;border-radius:99px;padding:6px 12px 6px 10px;font-size:12px;font-weight:700;color:#4e5968;font-family:"Noto Sans KR","Noto Sans CJK KR",sans-serif}
+.legend i{position:relative;width:8px;height:8px}
+.legend i img{position:absolute;inset:-6px}
+.connect .title{margin-top:32px;position:relative}
+.connect .lead{margin-top:10px;font-size:15px;color:var(--sub);letter-spacing:-.3px;line-height:1.4;text-align:center;position:relative}
+.connect .acts{padding:0 20px 34px;display:flex;flex-direction:column;gap:10px}
+
+/* ---------- 02 냉장고 ---------- */
+.home{display:flex;flex-direction:column;gap:14px;padding:4px 20px 120px}
+.subline{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--sub);letter-spacing:-.26px;line-height:1.4}
+.fridge{position:relative;border:1.5px solid #e1e5ea;border-radius:20px;background:linear-gradient(#eceff3,#fafbfc);padding:18px 0 6px;display:flex;flex-direction:column;align-items:center;box-shadow:inset 0 2px 12px rgba(26,31,41,.06)}
+.fridge .light{width:80px;height:4px;border-radius:2px;background:#fff}
+.shelf{width:100%;display:flex;flex-direction:column;align-items:center}
+.shelf-items{width:100%;display:flex;gap:36px;align-items:flex-end;justify-content:center;padding-top:14px}
+.glass-wrap{width:100%;padding:6px 12px}
+.glass{height:9px;border-radius:4px;background:rgba(255,255,255,.95);border:1px solid #dde2e7;box-shadow:0 4px 8px rgba(26,31,41,.08)}
+.bx{display:inline-flex;justify-content:center;align-items:flex-end;vertical-align:middle;flex:none}
+.bx .in{position:relative;height:100%;aspect-ratio:480/440}
+.bx img{width:100%;height:100%;display:block}
+.bx i{position:absolute;left:74%;height:6.5%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:var(--c);box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 35%,transparent),0 0 10px var(--c)}
+.bx-fresh{--c:#34C46B}.bx-caution{--c:#F2B21B}.bx-expired{--c:#E5484D}.bx-share{--c:#3B82F6}
+.bx-expired img{filter:url(#redf)}
+.bx-expired i{background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.4),0 0 8px #fff}
+.item{display:flex;flex-direction:column;align-items:center;gap:6px;width:120px}
+.tag{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:99px;background:#fff;filter:drop-shadow(0 2px 3px rgba(26,31,41,.08));white-space:nowrap;font-weight:700;line-height:1.35}
+.tag b{font-size:12px;letter-spacing:-.24px;max-width:70px;overflow:hidden;text-overflow:ellipsis}
+.tag em{font-style:normal;font-size:11px;letter-spacing:-.22px;color:var(--sub)}
+.empty-slot{width:120px;height:126px;border:1.5px dashed #c9cfd6;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:500;color:var(--mute);letter-spacing:-.24px}
+.empty-note{padding:40px 0 34px;color:var(--mute);font-size:14px}
+
+/* ---------- 03/04 상세 ---------- */
+.detail{display:flex;flex-direction:column;gap:12px;padding:0 20px 112px}
+.banner{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#d6f3df;border:1.5px solid var(--g);color:#2e9e5b;font-size:13.5px;font-weight:700;letter-spacing:-.27px;line-height:1.4}
+.card-hero{height:170px;border-radius:20px;background:#fff;display:grid;place-items:center}
+.meta{font-size:13px;color:var(--sub);letter-spacing:-.26px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats{display:flex;gap:10px}
+.stat{flex:1;background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:4px;white-space:nowrap}
+.stat.nob{border-color:transparent}
+.stat span{font-size:12px;font-weight:500;color:var(--sub);letter-spacing:-.24px;line-height:1.4}
+.stat b{font-size:22px;letter-spacing:-.66px;line-height:1.4}
+.c-red{color:#c02a2a}.c-amber{color:#7a5a00}
+.panel{background:#fff;border:1px solid var(--line);border-radius:20px}
+.chartcard{padding:16px;display:flex;flex-direction:column;gap:10px}
+.chartcard .hd{display:flex;justify-content:space-between;white-space:nowrap}
+.chartcard .hd b{font-size:14px;letter-spacing:-.28px;line-height:1.4}
+.chartcard .hd span{font-size:12px;font-weight:500;color:#c02a2a;letter-spacing:-.24px;line-height:1.4}
+.chart{height:70px}
+.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);letter-spacing:-.22px;line-height:1.4;white-space:nowrap}
+.hint{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:20px;background:#dce9ff;text-align:left;width:100%}
+.hint .ib{width:36px;height:36px;border-radius:12px;background:#fff;display:grid;place-items:center;flex:none}
+.hint b{display:block;font-size:14px;color:#1d4ed8;letter-spacing:-.28px;line-height:1.4}
+.hint small{display:block;font-size:12.5px;color:#3b5fa8;letter-spacing:-.25px;line-height:1.4}
+.info{overflow:hidden}
+.info div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;font-size:14px;letter-spacing:-.28px;line-height:1.4;border-bottom:1px solid var(--bg)}
+.info div:last-child{border-bottom:0}
+.info span{color:var(--sub);white-space:nowrap}
+.info b{text-align:right}
+.fine{font-size:12px;color:var(--mute);letter-spacing:-.24px;line-height:1.4}
+
+/* ---------- 05 나눔 ---------- */
+.sharepg{display:flex;flex-direction:column;gap:12px;padding:8px 16px 120px}
+.iconbtn{width:44px;height:44px;border-radius:22px;background:#fff;display:grid;place-items:center;flex:none}
+.search{display:flex;align-items:center;gap:10px;height:50px;border-radius:25px;background:#fff;padding:0 18px}
+.search input{flex:1;border:0;background:none;font:inherit;font-size:16px;letter-spacing:-.29px;color:var(--ink);outline:none;height:100%}
+.search input::placeholder{color:var(--faint);font-size:14.5px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.scard{background:#fff;border-radius:24px;padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;text-align:left}
+.scard .top{display:flex;justify-content:space-between;align-items:center}
+.sbadge{background:#dce9ff;color:#1d4ed8;font-size:11px;font-weight:700;letter-spacing:-.22px;line-height:1.3;padding:3px 8px;border-radius:99px}
+.scard .who{font-size:11.5px;font-weight:500;color:var(--sub);letter-spacing:-.23px;line-height:1.3}
+.scard .pic{display:flex;justify-content:center;padding:4px 0}
+.scard .nm{font-size:16px;font-weight:700;letter-spacing:-.32px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scard .amt{font-size:12px;font-weight:500;color:var(--sub);letter-spacing:-.24px;line-height:1.3}
+.scard .ft{display:flex;justify-content:space-between;align-items:center;padding-top:6px}
+.scard .dd{font-size:20px;font-weight:700;letter-spacing:-.6px;line-height:1.3}
+.go{width:36px;height:36px;border-radius:18px;background:var(--ink);display:grid;place-items:center}
+.go.done{background:#1d4ed8}
+
+/* ---------- 06 음식 담기 ---------- */
+.addpg{display:flex;flex-direction:column;gap:18px;padding:0 20px 112px}
+.field{display:flex;flex-direction:column;gap:8px}
+.field>label,.field>p{font-size:13px;font-weight:700;color:var(--sub);letter-spacing:-.26px;line-height:1.4}
+.input{display:flex;align-items:center;justify-content:space-between;gap:8px;height:52px;border-radius:16px;background:#fff;border:1.5px solid var(--g);padding:0 16px}
+.input input{flex:1;border:0;outline:none;background:none;font:inherit;font-size:16px;font-weight:500;letter-spacing:-.32px;color:var(--ink);height:100%}
+.sugs{display:flex;gap:8px;flex-wrap:wrap}
+.sug{padding:6px 12px;border-radius:99px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:500;color:#4e5968;letter-spacing:-.26px;line-height:1.4}
+.stepper{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:20px;background:#fff;border:1px solid var(--line)}
+.stepper button{width:44px;height:44px;border-radius:12px;background:var(--bg);display:grid;place-items:center}
+.stepper button:disabled{opacity:.35}
+.stepper .v{display:flex;align-items:baseline;gap:2px;font-weight:700;line-height:1.4}
+.stepper .v b{font-size:28px;letter-spacing:-.84px}
+.stepper .v span{font-size:16px;color:var(--sub);letter-spacing:-.32px}
+.select{display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:16px;background:#fff;border:1px solid var(--line);width:100%;text-align:left;font-size:15px;font-weight:500;letter-spacing:-.3px;line-height:1.4}
+.select span{flex:1}
+
+/* ---------- 07 소식 ---------- */
+.newspg{display:flex;flex-direction:column;gap:12px;padding:8px 16px 120px}
+.seg{display:flex;gap:2px;padding:4px;border-radius:99px;background:var(--line)}
+.seg button{padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700;color:var(--sub);letter-spacing:-.26px;line-height:1.3}
+.seg button.on{background:#fff;color:var(--ink)}
+.weekcard{background:#fff;border-radius:20px;padding:18px 18px 14px;display:flex;flex-direction:column;gap:4px}
+.weekcard .cap{font-size:14px;font-weight:500;color:#4e5968;letter-spacing:-.28px;line-height:1.3}
+.big{display:flex;align-items:baseline;justify-content:space-between}
+.big .num{display:flex;align-items:baseline;gap:4px}
+.big .num b{font-size:40px;letter-spacing:-1.6px;line-height:1.15}
+.big .num span{font-size:16px;font-weight:500;color:var(--sub);letter-spacing:-.32px;line-height:1.3}
+.big .lim{font-size:13px;font-weight:700;color:#e5484d;letter-spacing:-.26px;line-height:1.3}
+.bars{position:relative;height:164px;margin-top:10px;display:flex;justify-content:space-between;align-items:flex-end}
+.bar{position:relative;width:26px;height:150px;border-radius:13px;background:var(--bg)}
+.bar .fill{position:absolute;left:0;right:0;bottom:0;border-radius:13px;background:#d6f3df}
+.bar .fill.today{background:var(--g)}.bar .fill.over{background:#ff9c9c}
+.bar .bl{position:absolute;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:var(--sub);white-space:nowrap}
+.bar .bl.over{color:#c0392b}
+.limit{position:absolute;left:0;right:0;height:1.2px;background:repeating-linear-gradient(90deg,#e5484d 0 4px,transparent 4px 8px)}
+.days{display:flex;justify-content:space-between;padding:0 7px;font-size:12px;font-weight:500;color:var(--sub);letter-spacing:-.24px;line-height:1.3}
+.days .on{color:var(--ink);font-weight:700}
+.sect{display:flex;justify-content:space-between;align-items:center;padding-top:4px;line-height:1.3}
+.sect b{font-size:18px;letter-spacing:-.36px}
+.sect button{font-size:13px;font-weight:500;color:var(--sub);letter-spacing:-.26px;padding:6px 0;margin:-6px 0}
+.note{display:flex;align-items:center;gap:12px;padding:12px 16px 12px 12px;border-radius:20px;background:#fff;text-align:left;width:100%;border:1.5px solid transparent}
+.note .ic{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;flex:none;background:#fff0b3}
+.note .tx{flex:1;display:flex;flex-direction:column;gap:1px;white-space:nowrap;overflow:hidden}
+.note .tx b{font-size:15px;letter-spacing:-.3px;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
+.note .tx span{font-size:12.5px;font-weight:500;color:var(--sub);letter-spacing:-.25px;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
+.note time{font-size:12px;font-weight:500;color:var(--faint);letter-spacing:-.24px;white-space:nowrap}
+.note.alert .ic{background:#ffd6d6}
+.note.alert.unread{background:#fff0f0;border-color:#f28b8b}
+.note.alert.unread b{color:#c02a2a}.note.alert.unread time{color:#d92d2d}
+.grouplbl{font-size:13px;font-weight:700;color:var(--sub);padding-top:6px}
+
+/* ---------- 내 정보 ---------- */
+.mepg{display:flex;flex-direction:column;gap:12px;padding:8px 16px 120px}
+.prof{display:flex;align-items:center;gap:12px;padding:16px;background:#fff;border-radius:20px}
+.avatar{width:48px;height:48px;border-radius:24px;background:#d6f3df;display:grid;place-items:center;flex:none}
+.prof b{font-size:18px;letter-spacing:-.36px}
+.conn{display:flex;align-items:center;gap:10px;padding:14px 16px;background:#fff;border-radius:20px;font-size:14px;letter-spacing:-.28px}
+.conn .dot{width:8px;height:8px;border-radius:4px;background:var(--faint);flex:none}
+.conn .dot.on{background:var(--g)}
+.conn span{flex:1}
+.conn button{font-size:13px;font-weight:700;color:var(--g);min-height:36px}
+.mylist{background:#fff;border-radius:20px;overflow:hidden}
+.mylist button{display:flex;align-items:center;gap:12px;width:100%;padding:10px 16px;text-align:left;border-bottom:1px solid var(--bg)}
+.mylist button:last-child{border-bottom:0}
+.mylist .nm{flex:1;font-size:15px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mylist .nm small{display:block;font-size:12px;font-weight:500;color:var(--sub)}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tools button{min-height:48px;border-radius:14px;background:#fff;border:1px solid var(--line);font-size:13.5px;font-weight:700;letter-spacing:-.27px;padding:8px}
+.tools button.wide{grid-column:span 2}
+.sample{font-size:12px;color:var(--mute);text-align:center;padding-top:2px}
+
+/* sheet bits */
+.pickrow{display:flex;align-items:center;gap:12px;width:100%;padding:10px 4px;border-bottom:1px solid var(--bg);text-align:left}
+.pickrow:last-child{border-bottom:0}
+.pickrow .nm{flex:1;font-size:15px;font-weight:700;letter-spacing:-.3px}
+.pickrow .nm small{display:block;font-size:12px;font-weight:500;color:var(--sub)}
+.pickrow .ck{font-size:13px;font-weight:700;color:var(--g)}
+.count{font-size:44px;font-weight:700;letter-spacing:-1.5px;text-align:center;line-height:1.1;margin:4px 0 2px}
+.count small{font-size:16px;color:var(--sub);letter-spacing:-.3px;font-weight:500}
+.steps{display:grid;gap:8px;margin:16px 0 18px}
+.steps div{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--bg);font-size:14px;font-weight:500;letter-spacing:-.28px}
+.steps i{font-style:normal;width:22px;height:22px;border-radius:11px;background:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.sheet .acts{display:flex;flex-direction:column;gap:10px}
+.shead{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:16px;text-align:center}
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="side" aria-label="화면 목록과 시연 도구">
+    <p class="brand"><img src="assets/logo.svg" width="18" height="18" alt="">FRESH SIGNAL</p>
+    <h1>보관통 앱 프로토타입</h1>
+    <p>피그마 ‘최종’ 화면을 눌러 볼 수 있게 만든 앱이에요. 화면을 바로 열거나, 아래 도구로 시연 장면을 만들 수 있어요.</p>
+    <h2>화면</h2>
+    <div class="side-list" id="sideList"></div>
+    <h2>시연 도구</h2>
+    <div class="side-tools">
+      <button data-tool="day">하루 지나기 <small>D-1씩</small></button>
+      <button data-tool="temp-ok">온도 정상 <small>4.2°C · 신선</small></button>
+      <button data-tool="temp-warn">온도 주의 <small>12°C 30분 · 상할 수 있음</small></button>
+      <button data-tool="temp-spoil">고온 상함 <small>15°C 계속 · 만료</small></button>
+      <button data-tool="share">나눔 켜기/끄기 <small>보관통 01 · 파랑</small></button>
+      <button data-tool="reset">처음 상태로</button>
+    </div>
+    <h2>보관통 명령</h2>
+    <div class="console">
+      <p class="devstate" id="devState"><i class="dot"></i>연결 확인 중</p>
+      <div class="devlog" id="devLog" aria-live="polite"></div>
+      <form class="devform" id="devForm"><input id="devCmd" maxlength="40" placeholder="예) t 5" autocomplete="off" aria-label="보관통 명령"><button type="submit">보내기</button></form>
+      <div class="quick"><button data-cmd="t 5">t 5</button><button data-cmd="d 3">d 3</button><button data-cmd="t 12">t 12</button><button data-cmd="h">h</button><button data-cmd="d 0">d 0</button><button data-cmd="s">s</button></div>
+    </div>
+    <p class="side-note">데이터는 서버에 저장되고 열린 화면 모두에 바로 반영돼요. 다른 사람의 보관통·나눔은 예시예요.</p>
+  </aside>
+
+  <div class="device" id="dev">
+    <div class="sb" id="sb"><span id="sbTime">9:41</span><img id="sbIcons" src="assets/status-dark.svg" width="66" height="12" alt=""></div>
+    <div class="screen" id="screen"></div>
+    <div id="chrome"></div>
+    <div class="scrim" id="scrim"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+/*
+ * FRESH SIGNAL 보관통 와이파이판 (PC 서버 없이 동작)
+ *  - 휴대폰이 보관통 와이파이 FRESH_SIGNAL 에 붙어서 http://192.168.4.1 을 열면 켜져요.
+ *  - server.js 가 하던 일(규칙·알림·나눔·시연 도구)을 이 휴대폰 브라우저 안에서 해요.
+ *  - 보관통과는 /dev (보관통이 보낸 줄 받기), /cmd (명령 보내기) 로 주고받아요.
+ *  - 데이터는 이 휴대폰 브라우저(localStorage)에 저장돼요.
+ *  - PC의 node server.js 로 열면 이 파일은 아무 일도 하지 않아요.
+ */
+(function () {
+  'use strict';
+  const LOCAL = location.hostname === '192.168.4.1' || /[?&]local\b/.test(location.search);
+  if (!LOCAL) return;
+
+  const DEVICE_BOX = '01';
+  const CAUTION_DAYS = 2, LOCK_SEC = 10, TEMP_LIMIT = 8;
+  const DEVICE_ONLINE_MS = 15000;
+  const HISTORY_EVERY_MS = 5 * 60 * 1000;
+  const HISTORY_KEEP_MS = 24 * 60 * 60 * 1000;
+  const STORE = 'fresh-signal-state';
+  const realFetch = window.fetch.bind(window);
+
+  /* ───────── 데이터 ───────── */
+  function seed() {
+    return {
+      v: 2,
+      hot: false, fridgeTemp: 4.2,
+      boxes: [
+        {id:'01', name:'방울토마토', food:'tomato', owner:'me', app:3, box:3, temp:4.2, base:4.2, share:false, locked:true, added:'11월 27일'},
+        {id:'03', name:'샐러드', food:'salad', owner:'me', app:1, box:1, temp:4.3, base:4.3, share:false, locked:true, added:'11월 29일'},
+        {id:'04', name:'닭가슴살', food:'chicken', owner:'지우', app:4, box:4, temp:4.1, base:4.1, share:true, locked:false, added:'12월 2일', amount:'2개 남음'},
+        {id:'02', name:'딸기', food:'berry', owner:'me', app:1, box:0, temp:5.1, base:5.1, share:false, locked:false, added:'11월 22일', lockReason:'share-off', lockOnView:true},
+        {id:'05', name:'양상추', food:'lettuce', owner:'me', app:4, box:4, temp:4.2, base:4.2, share:true, locked:false, added:'12월 3일'}
+      ],
+      others: [
+        {id:'x1', name:'샐러드', food:'salad', owner:'민서', amount:'오늘까지', dday:0},
+        {id:'x2', name:'방울토마토', food:'tomato', owner:'준호', amount:'한 줌', dday:2},
+        {id:'x3', name:'딸기', food:'berry', owner:'서연', amount:'반 팩', dday:1}
+      ],
+      reserved: {},
+      notes: [
+        {id:1, type:'alert', title:'딸기가 만료됐어요', sub:'나눔을 끄고 10초 뒤 잠가요', time:'18:02', unread:true, boxId:'02', today:true},
+        {id:2, type:'caution', title:'샐러드는 내일까지', sub:'곧 먹어야 해요', time:'15:40', unread:false, boxId:'03', today:true},
+        {id:3, type:'temp', title:'목요일 9.1°C', sub:'8°C 넘는 상태가 30분 이어졌어요', time:'어제', unread:false, today:false}
+      ],
+      week: [['월',4.1],['화',4.4],['수',5.2],['목',9.1],['금',4.0],['토',3.8],['일',4.2]],
+      todayIdx: 6,
+      noteSeq: 10,
+      lastDate: dateKey()
+    };
+  }
+  function load() {
+    // 처음 상태가 바뀌면 v를 올려서 폰에 저장된 옛 데이터를 새로 시작해요
+    try { const s = JSON.parse(localStorage.getItem(STORE)); if (s && s.v === 2 && Array.isArray(s.boxes)) return s; } catch (e) {}
+    return seed();
+  }
+  let S = load();
+  let saveTimer = null;
+  function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }, 150); }
+
+  /* ───────── 보관통 연결 ───────── */
+  const device = { seenAt: 0, wasOnline: false, log: [], queue: [], since: 0 };
+  const deviceOnline = () => Date.now() - device.seenAt < DEVICE_ONLINE_MS;
+  const isDeviceBox = b => b && b.id === DEVICE_BOX && deviceOnline();
+  function logLine(dir, text) {
+    device.log.push({ t: Date.now(), dir, text: String(text).slice(0, 160) });
+    if (device.log.length > 60) device.log.splice(0, device.log.length - 60);
+  }
+  let pumping = false;
+  async function pump() {
+    if (pumping) return;
+    pumping = true;
+    while (device.queue.length) {
+      const c = device.queue[0];
+      try { await realFetch('/cmd?c=' + encodeURIComponent(c), { cache: 'no-store' }); device.queue.shift(); }
+      catch (e) { await new Promise(r => setTimeout(r, 1000)); }
+    }
+    pumping = false;
+  }
+  function sendToDevice(...lines) { for (const l of lines) { device.queue.push(l); logLine('out', l); } pump(); }
+
+  // 보관통이 보낸 줄을 계속 받아 와요
+  async function poll() {
+    for (;;) {
+      try {
+        const r = await realFetch('/dev?since=' + device.since, { cache: 'no-store' });
+        const j = await r.json();
+        device.since = j.seq;
+        let dirty = false;
+        (j.lines || []).forEach(l => { handleDeviceLine(l); dirty = true; });
+        if (dirty) changed();
+      } catch (e) { await new Promise(r => setTimeout(r, 1500)); }
+      await new Promise(r => setTimeout(r, 600));
+    }
+  }
+
+  /* ───────── 규칙 (server.js 와 같음) ───────── */
+  const box = id => S.boxes.find(b => b.id === id);
+  const daysOf = b => Math.max(0, Math.min(b.app, b.box));
+  function stateOf(b) {
+    const d = daysOf(b);
+    if (d <= 0) return 'expired';
+    if (b.share) return 'share';
+    if (d <= CAUTION_DAYS || b.heat) return 'caution';
+    return 'fresh';
+  }
+  const hasBatchim = w => { const c = (w || '').trim().slice(-1).charCodeAt(0); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0; };
+  const iga = w => w + (hasBatchim(w) ? '이' : '가');
+  const eunneun = w => w + (hasBatchim(w) ? '은' : '는');
+  const FOOD_WORDS = [['tomato',['토마토']],['berry',['딸기','베리','과일','사과','포도','귤']],['chicken',['닭','가슴살','고기','반찬','계란','달걀','두부','김치']],['lettuce',['양상추','상추']],['salad',['샐러드','채소','야채']]];
+  const foodOf = name => { for (const [f, ws] of FOOD_WORDS) if (ws.some(w => name.includes(w))) return f; return 'salad'; };
+  function dateKey(d = new Date()) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  const todayLabel = () => { const d = new Date(); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
+  const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const round1 = t => Math.round(t * 10) / 10;
+
+  function notify(n) {
+    S.notes.unshift(Object.assign({ id: ++S.noteSeq, time: nowHM(), unread: true, today: true }, n));
+    if (S.notes.length > 60) S.notes.length = 60;
+  }
+  function startLock(b, reason) { b.locked = false; b.lockReason = reason; b.lockAt = Date.now() + LOCK_SEC * 1000; }
+  class UserError extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
+
+  function setShare(b, on, fromDevice) {
+    if (on && stateOf(b) === 'expired') throw new UserError('만료 상태라 나눔을 켤 수 없어요');
+    if (!fromDevice && isDeviceBox(b)) { sendToDevice('n ' + (on ? 1 : 0)); return { pending: true }; }
+    b.share = on;
+    if (on) { b.locked = false; b.lockAt = null; b.lockReason = null; }
+    else startLock(b, 'share-off');
+    return { pending: false };
+  }
+  function passDay(auto) {
+    S.boxes.forEach(b => {
+      const before = stateOf(b);
+      b.app = Math.max(0, b.app - 1);
+      if (!isDeviceBox(b)) b.box = Math.max(0, b.box - 1);
+      else sendToDevice('a ' + b.app);
+      const after = stateOf(b), d = daysOf(b);
+      if (after === 'expired' && before !== 'expired') {
+        const wasShare = b.share;
+        if (!isDeviceBox(b)) { b.share = false; if (wasShare) startLock(b, 'share-off'); }
+        if (b.owner === 'me') notify({ type: 'alert', title: iga(b.name) + ' 만료됐어요', sub: wasShare ? '나눔을 끄고 10초 뒤 잠가요' : '음식을 확인해 주세요', boxId: b.id });
+      } else if (after === 'caution' && before === 'fresh' && b.owner === 'me') {
+        notify({ type: 'caution', title: eunneun(b.name) + (d === 1 ? ' 내일까지' : ' ' + d + '일 남았어요'), sub: '곧 먹어야 해요', boxId: b.id });
+      }
+    });
+    S.others.forEach(x => x.dday = Math.max(0, x.dday - 1));
+    if (auto) S.notes.forEach(n => n.today = false);
+  }
+  function toggleHot() {
+    S.hot = !S.hot;
+    const dev = box(DEVICE_BOX);
+    S.boxes.forEach(b => { if (!isDeviceBox(b)) b.temp = S.hot ? 9.1 : b.base; });
+    if (dev && isDeviceBox(dev)) sendToDevice(...(S.hot ? ['t 12', 'h'] : ['t 5']));
+    else S.fridgeTemp = S.hot ? 9.1 : 4.2;
+    S.week[S.todayIdx][1] = S.hot ? 9.1 : 4.2;
+    if (S.hot) notify({ type: 'temp', title: '오늘 9.1°C', sub: TEMP_LIMIT + '°C 넘는 상태가 30분 이어졌어요' });
+  }
+  function tempScene(kind) {
+    const b = box(DEVICE_BOX);
+    const temp = kind === 'ok' ? 4.2 : kind === 'warn' ? 12 : 15;
+    S.hot = kind !== 'ok';
+    S.fridgeTemp = temp;
+    S.week[S.todayIdx][1] = temp;
+    if (!b) return;
+    const online = isDeviceBox(b);
+    b.temp = temp;
+    if (kind === 'ok') {
+      b.app = b.box = 3; b.heat = false;
+      if (online) sendToDevice('t 5', 'd 3', 'a 3');
+      notify({ type: 'temp', title: '보관통 ' + b.id + ' 온도 정상 ' + temp + '°C', sub: '보관에 알맞은 온도예요', boxId: b.id });
+    } else if (kind === 'warn') {
+      b.app = b.box = 3; b.heat = true;
+      if (online) sendToDevice('d 3', 'a 3', 't 12', 'h');
+      notify({ type: 'temp', title: '보관통 ' + b.id + ' ' + temp + '°C · 온도 주의', sub: TEMP_LIMIT + '°C 넘는 상태가 30분 이어졌어요 · 상할 수 있어요', boxId: b.id });
+    } else {
+      const wasShare = b.share;
+      b.app = b.box = 0; b.heat = true;
+      if (online) sendToDevice('d 0', 'a 0', 't 15', 'h');
+      else if (wasShare) { b.share = false; startLock(b, 'share-off'); }
+      notify({ type: 'alert', title: iga(b.name) + ' 고온으로 상했어요', sub: temp + '°C가 계속돼 만료됐어요' + (wasShare ? ' · 나눔을 끄고 10초 뒤 잠가요' : ''), boxId: b.id });
+    }
+  }
+
+  function handleDeviceLine(raw) {
+    const line = String(raw).replace(/[\r\n]/g, '').trim();
+    if (!line) return false;
+    device.seenAt = Date.now();
+    const b = box(DEVICE_BOX);
+    if (line.startsWith('[앱 알림]')) {
+      logLine('in', line);
+      notify({ type: 'alert', title: line.replace('[앱 알림]', '').trim() || '보관통 알림', sub: '보관통 ' + DEVICE_BOX + '에서 보낸 알림', boxId: b ? b.id : undefined });
+      return true;
+    }
+    const m = line.match(/^@?(T|TEMP|D|DAYS|LID|SHARE|HEAT|SENSOR|EVENT|HB)\b\s*(?:[=: ]\s*(\S+))?/i);
+    if (!m) { logLine('in', line); return false; }
+    const k = m[1].toUpperCase(), v = (m[2] || '').toUpperCase();
+    if (k !== 'HB' && k !== 'T') logLine('in', line);
+    if (!b) return k === 'HB';
+    switch (k) {
+      case 'T': case 'TEMP': {
+        const t = parseFloat(v);
+        if (!isFinite(t) || t < -40 || t > 80) return false;
+        b.temp = round1(t); S.fridgeTemp = b.temp;
+        b.history = b.history || [];
+        const last = b.history[b.history.length - 1];
+        if (!last || Date.now() - last[0] >= HISTORY_EVERY_MS) b.history.push([Date.now(), b.temp]);
+        else last[1] = b.temp;
+        const cut = Date.now() - HISTORY_KEEP_MS;
+        while (b.history.length && b.history[0][0] < cut) b.history.shift();
+        const today = b.history.filter(h => dateKey(new Date(h[0])) === dateKey());
+        if (today.length) S.week[S.todayIdx][1] = round1(today.reduce((a, h) => a + h[1], 0) / today.length);
+        return true;
+      }
+      case 'D': case 'DAYS': {
+        const before = stateOf(b);
+        const d = parseInt(v, 10);
+        if (!isFinite(d)) return false;
+        b.box = Math.max(0, d);
+        if (stateOf(b) === 'expired' && before !== 'expired' && b.owner === 'me')
+          notify({ type: 'alert', title: iga(b.name) + ' 만료됐어요', sub: '보관통이 빨강으로 바뀌었어요', boxId: b.id });
+        return true;
+      }
+      case 'LID':
+        if (v === 'OPEN' || v === '1') { if (!b.share) startLock(b, 'opened'); else { b.locked = false; b.lockAt = null; } }
+        else { b.locked = true; b.lockAt = null; b.lockReason = null; }
+        return true;
+      case 'SHARE': {
+        const on = v === '1' || v === 'ON';
+        if (on === !!b.share) return true;
+        b.share = on;
+        if (on) { b.locked = false; b.lockAt = null; b.lockReason = null; }
+        else startLock(b, 'share-off');
+        return true;
+      }
+      case 'HEAT': {
+        const on = v === '1' || v === 'ON';
+        if (on && !b.heat && b.owner === 'me') notify({ type: 'temp', title: '보관통 ' + b.id + ' ' + (b.temp != null ? b.temp + '°C' : ''), sub: TEMP_LIMIT + '°C 넘는 상태가 30분 이어졌어요', boxId: b.id });
+        b.heat = on;
+        return true;
+      }
+      case 'SENSOR':
+        if (v === 'FAIL') notify({ type: 'alert', title: '보관통 ' + b.id + ' 온도 센서 오류', sub: '기간으로만 판단하고 있어요', boxId: b.id });
+        else notify({ type: 'temp', title: '보관통 ' + b.id + ' 온도 센서 복구', sub: '고온 30분을 새로 세요', boxId: b.id });
+        return true;
+      case 'EVENT':
+        if (v === 'DENIED') notify({ type: 'alert', title: '등록 안 된 태그가 보관통 ' + b.id + '에 닿았어요', sub: b.share ? '나눔 중이라 열린 상태예요' : '잠금은 그대로예요', boxId: b.id });
+        return true;
+    }
+    return false;
+  }
+
+  /* ───────── 화면에 알리기 (SSE 대신) ───────── */
+  const listeners = new Set();
+  function publicState() {
+    return Object.assign({}, S, {
+      now: Date.now(),
+      device: { online: deviceOnline(), boxId: DEVICE_BOX, seenAt: device.seenAt, bridge: true, log: device.log.slice(-30) }
+    });
+  }
+  let pushTimer = null;
+  function changed() {
+    save();
+    if (pushTimer) return;
+    pushTimer = setTimeout(() => {
+      pushTimer = null;
+      const data = JSON.stringify(publicState());
+      listeners.forEach(es => { try { es.onmessage && es.onmessage({ data }); } catch (e) {} });
+    }, 30);
+  }
+  setInterval(() => {
+    let dirty = false;
+    const now = Date.now();
+    S.boxes.forEach(b => {
+      if (b.lockAt && now >= b.lockAt) { b.lockAt = null; b.lockReason = null; if (!isDeviceBox(b)) b.locked = true; dirty = true; }
+    });
+    const online = deviceOnline();
+    if (online !== device.wasOnline) { device.wasOnline = online; dirty = true; }
+    if (S.lastDate !== dateKey()) {
+      S.lastDate = dateKey();
+      S.todayIdx = (new Date().getDay() + 6) % 7;
+      S.week[S.todayIdx][1] = S.fridgeTemp;
+      passDay(true);
+      dirty = true;
+    }
+    if (dirty) changed();
+  }, 1000);
+
+  /* ───────── API (server.js 와 같은 주소) ───────── */
+  const needBox = id => { const b = box(id); if (!b) throw new UserError('보관통 ' + id + '을 찾을 수 없어요', 404); return b; };
+  const intIn = (v, lo, hi, what) => { const n = Number(v); if (!Number.isInteger(n) || n < lo || n > hi) throw new UserError(what + '은 ' + lo + '~' + hi + ' 사이 정수여야 해요'); return n; };
+  const routes = [];
+  const route = (method, pattern, fn) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[\\w-]+)') + '$'), fn });
+
+  route('GET', '/api/state', () => ({}));
+  route('POST', '/api/boxes', (p, body) => {
+    const name = String(body.name || '').trim().slice(0, 14);
+    if (!name) throw new UserError('음식 이름을 적어 주세요');
+    const days = intIn(body.days, 1, 30, '남은 기간');
+    let b = body.boxId && body.boxId !== 'new' ? box(String(body.boxId)) : null;
+    if (b && b.owner !== 'me') throw new UserError('내 보관통에만 담을 수 있어요', 403);
+    if (!b) {
+      const n = Math.max(...S.boxes.map(x => parseInt(x.id, 10) || 0), 0) + 1;
+      b = { id: String(n).padStart(2, '0'), owner: 'me', temp: S.fridgeTemp, base: 4.2 };
+      S.boxes.push(b);
+    }
+    Object.assign(b, { name, food: foodOf(name), app: days, box: days, share: false, heat: false, lockOnView: false, added: todayLabel() });
+    if (isDeviceBox(b)) sendToDevice('d ' + days, 'a ' + days);
+    else startLock(b, 'opened');
+    return { ok: true, id: b.id };
+  });
+  route('POST', '/api/boxes/:id/days', (p, body) => {
+    const b = needBox(p.id);
+    const days = intIn(body.days, 1, 30, '남은 기간');
+    b.app = b.box = days; b.heat = false;
+    if (isDeviceBox(b)) sendToDevice('d ' + days, 'a ' + days);
+    return { ok: true };
+  });
+  route('POST', '/api/boxes/:id/share', (p, body) => {
+    const b = needBox(p.id);
+    if (b.owner !== 'me') throw new UserError('내 보관통만 나눔을 바꿀 수 있어요', 403);
+    return Object.assign({ ok: true }, setShare(b, !!body.on, false));
+  });
+  route('POST', '/api/boxes/:id/open', p => {
+    const b = needBox(p.id);
+    if (b.owner !== 'me') throw new UserError('내 보관통만 열 수 있어요', 403);
+    if (isDeviceBox(b)) { sendToDevice('o'); return { ok: true, pending: true }; }
+    b.locked = false;
+    if (!b.share) startLock(b, 'opened');
+    return { ok: true };
+  });
+  route('POST', '/api/boxes/:id/view', p => {
+    const b = needBox(p.id);
+    if (b.lockOnView) { b.lockOnView = false; b.lockAt = Date.now() + LOCK_SEC * 1000; }
+    return { ok: true };
+  });
+  route('DELETE', '/api/boxes/:id', p => {
+    const b = needBox(p.id);
+    if (b.owner !== 'me') throw new UserError('내 보관통만 비울 수 있어요', 403);
+    S.boxes = S.boxes.filter(x => x.id !== b.id);
+    delete S.reserved['b' + b.id];
+    return { ok: true };
+  });
+  route('POST', '/api/reserve', (p, body) => {
+    const id = String(body.id || '');
+    const exists = S.others.some(x => x.id === id) || S.boxes.some(b => 'b' + b.id === id && b.share && b.owner !== 'me');
+    if (!exists) throw new UserError('나눔 음식을 찾을 수 없어요', 404);
+    S.reserved[id] = !S.reserved[id];
+    if (!S.reserved[id]) delete S.reserved[id];
+    return { ok: true, reserved: !!S.reserved[id] };
+  });
+  route('POST', '/api/notes/read-all', () => { S.notes.forEach(n => n.unread = false); return { ok: true }; });
+  route('POST', '/api/notes/:id/read', p => { const n = S.notes.find(x => x.id === +p.id); if (n) n.unread = false; return { ok: true }; });
+  route('POST', '/api/tools/:k', p => {
+    if (p.k === 'share') {
+      const b = needBox(DEVICE_BOX);
+      const on = !b.share;
+      const r = setShare(b, on, false);
+      notify({ type: 'share', title: '보관통 ' + b.id + ' 나눔 ' + (on ? '켜짐' : '꺼짐'), sub: on ? '누구나 가져갈 수 있어요' : '10초 뒤 잠가요', boxId: b.id });
+      return { ok: true, on, pending: r.pending };
+    }
+    if (p.k === 'day') passDay(false);
+    else if (p.k === 'hot') toggleHot();
+    else if (p.k === 'temp-ok') tempScene('ok');
+    else if (p.k === 'temp-warn') tempScene('warn');
+    else if (p.k === 'temp-spoil') tempScene('spoil');
+    else if (p.k === 'reset') { S = seed(); if (deviceOnline()) sendToDevice('n 0', 't 5', 'd 3', 'a off'); }   // 처음 상태: 나눔 끔, 5°C, 3일 (신선)
+    else throw new UserError('모르는 도구예요', 404);
+    return { ok: true };
+  });
+  route('POST', '/api/device/lines', (p, body) => { (Array.isArray(body.lines) ? body.lines : []).forEach(handleDeviceLine); return { ok: true }; });
+  route('POST', '/api/device/command', (p, body) => {
+    const line = String(body.line || '').trim();
+    if (!line || line.length > 40 || /[^\x20-\x7e]/.test(line)) throw new UserError('명령은 40자 이하 영문·숫자로 적어 주세요');
+    sendToDevice(line);
+    return { ok: true, online: deviceOnline() };
+  });
+
+  const reply = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+
+  window.fetch = async function (input, opts) {
+    const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+    if (url.origin !== location.origin || !url.pathname.startsWith('/api/')) return realFetch(input, opts);
+    const method = ((opts && opts.method) || 'GET').toUpperCase();
+    const p = url.pathname;
+    if (p === '/api/device/commands') { await new Promise(r => setTimeout(r, 20000)); return reply(200, { commands: [] }); }
+    if (p === '/api/state') return reply(200, publicState());
+    const r = routes.find(r => r.method === method && r.re.test(p));
+    if (!r) return reply(404, { error: '없는 API예요' });
+    try {
+      let body = {};
+      if (opts && opts.body) { try { body = JSON.parse(opts.body); } catch (e) { return reply(400, { error: 'JSON 형식이 아니에요' }); } }
+      const out = r.fn(p.match(r.re).groups || {}, body);
+      changed();
+      return reply(200, Object.assign(out, { state: publicState() }));
+    } catch (e) {
+      if (e instanceof UserError) return reply(e.status, { error: e.message });
+      console.error(e);
+      return reply(500, { error: '오류가 났어요' });
+    }
+  };
+
+  const RealES = window.EventSource;
+  window.EventSource = function (url) {
+    if (!String(url).includes('/api/events')) return new RealES(url);
+    const es = { onmessage: null, onerror: null, close() { listeners.delete(es); } };
+    listeners.add(es);
+    setTimeout(() => es.onmessage && es.onmessage({ data: JSON.stringify(publicState()) }), 0);
+    return es;
+  };
+
+  poll();
+})();
+
+</script>
+<script>
+{
+/* =====================================================================
+   FRESH SIGNAL 앱 — 서버 연결판
+   · 데이터와 규칙은 server.js 가 갖고 있고 /api/events 로 실시간 전달돼요.
+   · 실제 보관통(ESP32)은 bridge.py 가 USB로 서버에 연결해요.
+   FRESH SIGNAL 앱 — 상태 규칙
+   · 신선(초록, 잎 90°) / 주의(노랑, 잎 55°) / 만료(빨강, 잎 10°) / 나눔(파랑)
+   · 남은 기간 = 앱 기간과 보관통 기간 중 적은 쪽
+   · 주의 기준(CAUTION_DAYS)은 팀 v3 규칙표에 맞게 바꾸세요
+   · 나눔이 꺼지거나 음식을 담으면 10초 뒤 잠김, 8°C 넘게 30분이면 알림
+   블루투스: ESP32가 BLE UART(Nordic UART Service)로 줄 단위 메시지를 보내면 받아요.
+     받는 줄 예) "T=4.2"  "D=3"  "LID=OPEN"/"LID=LOCK"  "SHARE=1"/"SHARE=0"  "[앱 알림] 딸기 만료"
+     보내는 줄) 남은 기간을 바꾸면 시리얼 명령과 같은 "d 3"
+   ===================================================================== */
+const CAUTION_DAYS = 2, LOCK_SEC = 10, TEMP_LIMIT = 8;
+const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e', NUS_RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e', NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const LABEL = {fresh:'신선', caution:'주의', expired:'만료', share:'나눔'};
+const A = n => 'assets/' + n + '.svg';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = s => document.querySelector(s);
+const screenEl = $('#screen'), chromeEl = $('#chrome'), dev = $('#dev');
+
+const hasBatchim = w => { const c = (w || '').trim().slice(-1).charCodeAt(0); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0; };
+const iga = w => w + (hasBatchim(w) ? '이' : '가');
+const eunneun = w => w + (hasBatchim(w) ? '은' : '는');
+const FOOD_WORDS = [['tomato',['토마토']],['berry',['딸기','베리','과일','사과','포도','귤']],['chicken',['닭','가슴살','고기','반찬','계란','달걀','두부','김치']],['lettuce',['양상추','상추']],['salad',['샐러드','채소','야채']]];
+const foodOf = name => { for (const [f, ws] of FOOD_WORDS) if (ws.some(w => name.includes(w))) return f; return 'salad'; };
+const kindOf = food => (food === 'tomato' || food === 'berry') ? '과일' : '반찬';
+const todayLabel = () => { const d = new Date(); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
+const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const fmtT = t => String(+(+t).toFixed(1));
+
+/* 데이터(보관통·나눔·알림)는 서버(server.js)가 갖고 있고, 바뀌면 실시간으로 내려와요.
+   이 화면은 보기 상태(지금 화면, 필터, 작성 중인 음식)만 갖고 있어요. */
+const DATA_KEYS = ['hot', 'fridgeTemp', 'boxes', 'others', 'reserved', 'notes', 'week', 'todayIdx'];
+let S = {
+  hot: false, fridgeTemp: 4.2, boxes: [], others: [], reserved: {}, notes: [],
+  week: [['월',0],['화',0],['수',0],['목',0],['금',0],['토',0],['일',0]], todayIdx: 6,
+  dev: {online: false, boxId: '01', log: [], bridge: false},
+  connected: false, device: null, rx: null,
+  homeFilter: 'all', shareChip: 'all', shareQ: '', shareSort: 'new', newsTab: 'temp',
+  draft: null, route: 'connect', stack: []
+};
+let clockOff = 0, loaded = false, sheetCtx = null, needRender = false;
+const now = () => Date.now() + clockOff;
+function applyServer(st) {
+  if (!st || !Array.isArray(st.boxes)) return;
+  DATA_KEYS.forEach(k => S[k] = st[k]);
+  S.dev = st.device || S.dev;
+  if (st.now) clockOff = st.now - Date.now();
+  loaded = true;
+}
+async function api(method, url, body) {
+  try {
+    const r = await fetch(url, {method, headers: body ? {'Content-Type': 'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(j.error || '요청을 처리하지 못했어요'); return null; }
+    if (j.state) applyServer(j.state);
+    return j;
+  } catch (e) { toast('서버에 연결할 수 없어요 · node server.js 를 켜 주세요'); return null; }
+}
+
+const box = id => S.boxes.find(b => b.id === id);
+const daysOf = b => Math.max(0, Math.min(b.app, b.box));
+function stateOf(b) { const d = daysOf(b); if (d <= 0) return 'expired'; if (b.share) return 'share'; if (d <= CAUTION_DAYS || b.heat) return 'caution'; return 'fresh'; }
+const isDevBox = b => b && S.dev && S.dev.online && b.id === S.dev.boxId;
+// 보관통 그림 = 지현님 실사풍 PNG(2026-12-07). 상태는 뚜껑 화면(검은 창)의 불빛 색으로, 만료는 색을 빼서 표시
+const PILL = {chicken: 40.8, berry: 44.7, lettuce: 44.4, tomato: 45.9, salad: 46.5};
+const art = (state, food, w) => `<span class="bx bx-${state}" style="width:${w}px;height:${+(w * 100 / 120).toFixed(1)}px"><span class="in"><img src="assets/photo-${food}.png" alt=""><i style="top:${PILL[food] || 45}%"></i></span></span>`;
+const pill = st => `<span class="pill ${st}"><img src="${A('dot-' + st)}" width="6" height="6" alt="">${LABEL[st]}</span>`;
+const secsLeft = b => Math.max(0, Math.ceil((b.lockAt - now()) / 1000));
+
+/* ------------------------- navigation ------------------------- */
+const ROUTES = ['connect', 'fridge', 'share', 'add', 'news', 'me'];
+function parseHash() { const h = location.hash.replace('#', ''); if (/^box-\w+$/.test(h) && box(h.slice(4))) return h; return ROUTES.includes(h) ? h : 'connect'; }
+function go(route, opt = {}) {
+  if (route === S.route && !opt.force) return;
+  if (!opt.replace) S.stack.push(S.route);
+  S.route = route;
+  try { history.replaceState(null, '', '#' + route); } catch (e) {}
+  render(true);
+}
+function back() { const prev = S.stack.pop(); S.route = prev && prev !== S.route ? prev : 'fridge'; try { history.replaceState(null, '', '#' + S.route); } catch (e) {} render(true); }
+window.addEventListener('hashchange', () => { const r = parseHash(); if (r !== S.route) go(r); });
+
+/* ------------------------- shared pieces ------------------------- */
+function tabbar(active) {
+  const t = (k, label, icon) => `<button class="tab ${active === k ? 'on' : ''}" data-act="go" data-arg="${k}"${active === k ? ' aria-current="page"' : ''}><img src="${A('tab-' + icon + '-' + (active === k ? 'on' : 'off'))}" width="22" height="22" alt="">${label}</button>`;
+  return `<nav class="tabbar" aria-label="탭">${t('fridge', '냉장고', 'fridge')}${t('share', '나눔', 'share')}<div class="tab-mid"><button class="fab" data-act="newfood" aria-label="음식 담기"><img src="${A('ic-plus-24')}" width="24" height="24" alt=""></button></div>${t('news', '소식', 'news')}${t('me', '내 정보', 'me')}</nav>`;
+}
+const navbar = (title, right) => `<div class="navbar"><button class="ix" data-act="back" aria-label="뒤로"><img src="${A('ic-back')}" width="24" height="24" alt=""></button><p class="ttl">${title}</p>${right}</div>`;
+
+/* ------------------------- 01 연결 ------------------------- */
+function vConnect() {
+let sourceHTML = "";
+
+(() => {
+  const repositoryOverride = 'https://github.com/r-archive/fresh-signal';
+  const owner = location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i);
+  const project = location.pathname.split('/')[1];
+  const url = repositoryOverride || (owner && project && !project.endsWith('.html') ? 'https://github.com/'+owner[1]+'/'+project : '');
+  if (!/^https:\/\/github\.com\/[\w-]+\/[\w.-]+\/?$/.test(url)) return;
+  const link = document.createElement('a');
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.style.cssText = 'display:inline-block;color:#147448;background:#edf8f0;border:1px solid #cce7d5;border-radius:24px;padding:10px 16px;font:600 13px/1.4 system-ui;text-decoration:none;overflow-wrap:anywhere';
+  link.textContent = '소스 코드  ·  '+url.slice(8)+' ↗';
+  sourceHTML = '<div style="text-align:center">'+link.outerHTML+'</div>';
+})();
+
+
+  const lg = (k, l) => `<span><i><img src="${A('legend-' + k)}" width="20" height="20" alt=""></i>${l}</span>`;
+  return { bg: '#ebeef1', sb: 'dark', html: `
+  <div class="connect">
+    <div class="top">
+      <p class="brand"><img src="${A('logo')}" width="18" height="18" alt="">FRESH SIGNAL</p>
+      <div class="hero"><img class="glow" src="${A('glow')}" width="390" height="420" alt=""><div class="art">${art('fresh', 'tomato', 288)}</div></div>
+      <div class="legend">${lg('fresh', '신선')}${lg('caution', '주의')}${lg('expired', '만료')}${lg('share', '나눔')}</div>
+      <p class="h26 title">보관통을 연결해요</p>
+      <p class="lead">보관통 전원을 켜고 휴대폰을 가까이 두세요</p>
+    </div>
+    <div class="acts">
+      ${S.dev.online
+        ? `<button class="btn primary" data-act="go" data-arg="fridge"><img src="${A('ic-bluetooth')}" width="20" height="20" alt="">보관통 ${esc(S.dev.boxId)} 연결됨 · 냉장고로 가기</button>`
+        : `<button class="btn primary" data-act="ble"><img src="${A('ic-bluetooth')}" width="20" height="20" alt="">${S.connected ? '연결됨 · 냉장고로 가기' : '블루투스로 연결'}</button>`}
+      <button class="btn ghost" data-act="go" data-arg="fridge">데모로 둘러보기</button>
+      ${sourceHTML}
+    </div>
+  </div>` };
+}
+
+/* ------------------------- 02 냉장고 ------------------------- */
+function shelfItem(b) {
+  const st = stateOf(b), d = daysOf(b);
+  const dd = st === 'share' ? '나눔' : st === 'expired' ? '만료' : 'D-' + d;
+  return `<button class="item" data-act="open" data-arg="${b.id}" aria-label="${esc(b.name)} ${LABEL[st]}">${art(st, b.food, 120)}<span class="tag"><b>${esc(b.name)}</b><em>${dd}</em></span></button>`;
+}
+function vFridge() {
+  const mine = S.boxes.filter(b => b.owner === 'me'), shared = S.boxes.filter(b => stateOf(b) === 'share');
+  const list = S.homeFilter === 'mine' ? mine : S.homeFilter === 'share' ? shared : S.boxes;
+  const cells = list.map(shelfItem);
+  if (S.homeFilter !== 'share') cells.push(`<button class="empty-slot" data-act="addbox"><img src="${A('ic-plus-gray')}" width="22" height="22" alt="">보관통 추가</button>`);
+  let shelves = '';
+  for (let i = 0; i < cells.length; i += 2) shelves += `<div class="shelf"><div class="shelf-items">${cells.slice(i, i + 2).join('')}</div><div class="glass-wrap"><div class="glass"></div></div></div>`;
+  if (!cells.length) shelves = `<p class="empty-note">지금 나눔 중인 보관통이 없어요</p><div class="glass-wrap"><div class="glass"></div></div>`;
+  const chip = (k, l, n) => `<button class="chip ${S.homeFilter === k ? 'on' : ''}" data-act="hfilter" data-arg="${k}">${l} ${n}</button>`;
+  return { bg: 'var(--bg)', sb: 'dark', tab: 'fridge', html: `
+  <div class="home">
+    <div class="row between">
+      <div class="col" style="gap:2px">
+        <p class="brand"><img src="${A('logo')}" width="18" height="18" alt="">FRESH SIGNAL</p>
+        <p class="h26">수지의 냉장고</p>
+        <p class="subline"><img src="${A('ic-thermo-14')}" width="14" height="14" alt="">공용 냉장고 · <span data-ftemp>${fmtT(S.fridgeTemp)}°C</span></p>
+      </div>
+      <button class="circle-add" data-act="newfood" aria-label="음식 담기"><img src="${A('ic-plus-22')}" width="22" height="22" alt=""></button>
+    </div>
+    <div class="chips">${chip('all', '전체', S.boxes.length)}${chip('mine', '내 보관통', mine.length)}${chip('share', '나눔', shared.length)}</div>
+    <div class="fridge"><div class="light"></div>${shelves}</div>
+  </div>` };
+}
+
+/* ------------------------- 03/04 보관통 상세 ------------------------- */
+function vBox(id) {
+  const b = box(id);
+  if (!b) return vFridge();
+  if (b.lockOnView) { b.lockOnView = false; b.lockAt = now() + LOCK_SEC * 1000; api('POST', '/api/boxes/' + b.id + '/view'); }
+  const st = stateOf(b), d = daysOf(b), mine = b.owner === 'me';
+  const banner = b.lockAt ? `<div class="banner"><img src="${A('ic-lock-green')}" width="18" height="18" alt=""><p>${b.lockReason === 'share-off' ? '나눔이 꺼졌어요' : '뚜껑이 열렸어요'} · <span data-count="${b.id}">${secsLeft(b)}</span>초 뒤 잠겨요</p></div>` : '';
+  const meta = mine ? `내 보관통 · ${b.added}에 담음` : `${esc(b.owner)}의 보관통 · ${st === 'share' ? '나눔 중' : b.added + '에 담음'}`;
+  const dCls = st === 'expired' ? 'c-red' : st === 'caution' ? 'c-amber' : '';
+  const stats = `<div class="stats">
+      <div class="stat ${st === 'expired' ? 'nob' : ''}"><span>남은 기간</span><b class="${dCls}">${d}일</b></div>
+      <div class="stat"><span>보관 온도</span><b class="${b.temp > TEMP_LIMIT ? 'c-red' : ''}" data-btemp="${b.id}">${fmtT(b.temp)}°C</b></div>
+      <div class="stat"><span>뚜껑</span><b class="${b.locked ? '' : 'c-amber'}">${b.locked ? '잠김' : '열림'}</b></div>
+    </div>`;
+  let body, bottom = '';
+  if (st === 'expired') {
+    body = `<div class="panel info">
+        <div><span>앱 기간</span><b>${b.app}일</b></div>
+        <div><span>보관통 기간</span><b>${b.box}일 → 적은 쪽을 따라요</b></div>
+        <div><span>나눔</span><b>만료 상태라 켤 수 없어요</b></div>
+      </div>
+      <p class="fine">상태 색은 보관 기준이에요. 음식이 상했는지는 직접 확인해 주세요.</p>`;
+    if (mine) bottom = `<button class="btn primary" data-act="refill" data-arg="${b.id}">새 음식 담기</button>`;
+  } else {
+    body = `<div class="panel chartcard">
+        <div class="hd"><b>최근 24시간 온도</b><span>기준 ${TEMP_LIMIT}°C</span></div>
+        <div class="chart" data-box="${b.id}"></div>
+        <div class="ticks"><span>어제 18시</span><span>0시</span><span>6시</span><span>12시</span><span>지금</span></div>
+      </div>` + (mine ? `<button class="hint" data-act="sharesheet" data-arg="${b.id}"><span class="ib"><img src="${A('ic-share-blue')}" width="18" height="18" alt=""></span><span><b>${b.share ? '나눔 끄기' : '나눔으로 바꾸기'}</b><small>보관통에 태그하고 10초 안에 버튼</small></span></button>` : '');
+    if (mine) bottom = `<button class="btn ghost" data-act="dayssheet" data-arg="${b.id}">남은 기간 바꾸기</button>`;
+    else if (st === 'share') bottom = `<button class="btn primary" data-act="reserve" data-arg="b${b.id}">${S.reserved['b' + b.id] ? '가져가기 요청 취소' : '가져가기 요청'}</button>`;
+  }
+  return { bg: 'var(--bg)', sb: 'dark', bottom, html: `
+  <div class="detail">
+    ${navbar('보관통 ' + b.id, `<button class="ix" data-act="more" data-arg="${b.id}" aria-label="더 보기"><img src="${A('ic-more')}" width="24" height="24" alt=""></button>`)}
+    ${banner}
+    <div class="card-hero">${art(st, b.food, 182.4)}</div>
+    <div class="col" style="gap:6px"><p class="h26" style="white-space:normal">${esc(b.name)}</p><div class="row" style="gap:6px">${pill(st)}<p class="meta">${meta}</p></div></div>
+    ${stats}
+    ${body}
+  </div>` };
+}
+function series(b) {
+  const h = (b.history || []).filter(x => x[0] >= now() - 864e5);
+  if (h.length >= 2) {                     // 실제 보관통이 보낸 온도 기록이 있으면 그걸 그려요
+    const t0 = h[0][0], t1 = h[h.length - 1][0];
+    return [0, 1, 2, 3, 4, 5, 6].map(i => { const t = t0 + (t1 - t0) * i / 6; let best = h[0]; for (const x of h) if (Math.abs(x[0] - t) < Math.abs(best[0] - t)) best = x; return i === 6 ? b.temp : best[1]; });
+  }
+  const sd = parseInt(b.id, 10) || 1;
+  return [0, 1, 2, 3, 4, 5, 6].map(i => i === 6 ? b.temp : b.base + 0.5 * Math.sin(i * 1.25 + sd) - 0.22 * Math.cos(i * 0.7 + sd));
+}
+function drawChart(el) {
+  const b = box(el.dataset.box); if (!b) return;
+  const W = Math.round(el.clientWidth) || 318, H = 70;
+  const ys = series(b).map(t => Math.max(3, Math.min(H - 3, 14 + (TEMP_LIMIT - t) * 8)));
+  const xs = ys.map((_, i) => i * W / (ys.length - 1));
+  let d = `M${xs[0]} ${ys[0].toFixed(1)}`;
+  for (let i = 0; i < xs.length - 1; i++) {
+    const p0 = [xs[Math.max(0, i - 1)], ys[Math.max(0, i - 1)]], p1 = [xs[i], ys[i]], p2 = [xs[i + 1], ys[i + 1]], p3 = [xs[Math.min(xs.length - 1, i + 2)], ys[Math.min(xs.length - 1, i + 2)]];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += `C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  const last = ys[ys.length - 1];
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-label="최근 24시간 온도, 지금 ${fmtT(b.temp)}도"><defs><clipPath id="cc${b.id}"><rect width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#cc${b.id})">
+    <path d="M0 14H${W}" stroke="#E5484D" stroke-width="1.2" stroke-dasharray="3.975 3.975" stroke-dashoffset="1.9875"/>
+    <path d="${d}" stroke="#2E9E5B" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="${d}V${H}H0Z" fill="#D6F3DF"/>
+    <circle cx="${W}" cy="${last.toFixed(1)}" r="4" fill="#2E9E5B"/></g></svg>`;
+}
+
+/* ------------------------- 05 나눔 ------------------------- */
+function feed() {
+  const fromFridge = S.boxes.filter(b => stateOf(b) === 'share').map(b => ({id: 'b' + b.id, name: b.name, food: b.food, owner: b.owner === 'me' ? '나' : b.owner, amount: b.amount || b.added + '에 담음', dday: daysOf(b), boxId: b.id, mine: b.owner === 'me'}));
+  let list = fromFridge.concat(S.others);
+  const q = S.shareQ.trim();
+  if (q) list = list.filter(x => x.name.includes(q) || x.owner.includes(q));
+  if (S.shareChip === 'today') list = list.filter(x => x.dday <= 0);
+  if (S.shareChip === 'side') list = list.filter(x => kindOf(x.food) === '반찬');
+  if (S.shareChip === 'fruit') list = list.filter(x => kindOf(x.food) === '과일');
+  if (S.shareSort === 'due') list = list.slice().sort((a, b) => a.dday - b.dday);
+  return list;
+}
+function shareCards() {
+  const list = feed();
+  if (!list.length) return `<p class="empty-note" style="text-align:center">찾는 나눔 음식이 없어요</p>`;
+  return `<div class="grid">${list.map(x => `<button class="scard" data-act="sharepick" data-arg="${x.id}">
+      <span class="top"><span class="sbadge">나눔</span><span class="who">${esc(x.owner)}</span></span>
+      <span class="pic">${art('share', x.food, 126)}</span>
+      <span class="nm">${esc(x.name)}</span><span class="amt">${esc(x.amount)}</span>
+      <span class="ft"><span class="dd">D-${x.dday}</span><span class="go ${S.reserved[x.id] ? 'done' : ''}"><img src="${A('ic-arrow-white')}" width="18" height="18" alt=""></span></span>
+    </button>`).join('')}</div>`;
+}
+function vShare() {
+  const all = S.boxes.filter(b => stateOf(b) === 'share').length + S.others.length;
+  const chip = (k, l) => `<button class="chip dk ${S.shareChip === k ? 'on' : ''}" data-act="schip" data-arg="${k}">${l}</button>`;
+  return { bg: 'var(--bg)', sb: 'ink', tab: 'share', html: `
+  <div class="sharepg">
+    <div class="row between"><p class="h26 t">함께 나눠요</p><button class="iconbtn" data-act="sortsheet" aria-label="정렬"><img src="${A('ic-filter')}" width="20" height="20" alt=""></button></div>
+    <label class="search"><img src="${A('ic-search')}" width="20" height="20" alt=""><input id="q" type="search" placeholder="나눔 음식 찾기" value="${esc(S.shareQ)}" autocomplete="off"></label>
+    <div class="chips">${chip('all', '전체 ' + all)}${chip('today', '오늘까지')}${chip('side', '반찬')}${chip('fruit', '과일')}</div>
+    <div id="cards">${shareCards()}</div>
+  </div>` };
+}
+
+/* ------------------------- 06 음식 담기 ------------------------- */
+function newDraft(boxId) {
+  const mine = S.boxes.filter(b => b.owner === 'me');
+  return {name: boxId === 'new' ? '' : '방울토마토', days: 3, boxId: boxId || (mine[0] ? mine[0].id : 'new')};
+}
+function draftState(dr) { return dr.days <= 0 ? 'expired' : dr.days <= CAUTION_DAYS ? 'caution' : 'fresh'; }
+function vAdd() {
+  const dr = S.draft || (S.draft = newDraft());
+  const target = dr.boxId === 'new' ? null : box(dr.boxId);
+  const sugs = ['방울토마토', '샐러드', '닭가슴살', '딸기', '반찬'].filter(s => s !== dr.name.trim()).slice(0, 4);
+  return { bg: 'var(--bg)', sb: 'ink',
+    bottom: `<button class="btn primary" data-act="submit" ${dr.name.trim() ? '' : 'disabled'}>보관통에 보내기</button>`,
+    html: `
+  <div class="addpg">
+    ${navbar('음식 담기', '<p class="step">1/1</p>')}
+    <div class="card-hero" id="preview">${art(draftState(dr), foodOf(dr.name), 168)}</div>
+    <div class="field"><label for="fname">음식 이름</label>
+      <div class="input"><input id="fname" value="${esc(dr.name)}" maxlength="14" placeholder="예) 방울토마토" autocomplete="off"><button data-act="clear" aria-label="지우기"><img src="${A('ic-clear')}" width="18" height="18" alt=""></button></div>
+    </div>
+    <div class="sugs">${sugs.map(s => `<button class="sug" data-act="sug" data-arg="${s}">${s}</button>`).join('')}</div>
+    <div class="field"><p>남은 보관 기간</p>${stepper(dr.days, 'dstep')}</div>
+    <div class="field"><p>담을 보관통</p>
+      <button class="select" data-act="boxpick"><img src="${A('dot-green-8')}" width="8" height="8" alt=""><span>${target ? '보관통 ' + target.id + ' · ' + '연결됨' : '새 보관통 · 등록 대기'}</span><img src="${A('ic-chevron-down')}" width="18" height="18" alt=""></button>
+    </div>
+  </div>` };
+}
+const stepper = (v, act) => `<div class="stepper"><button data-act="${act}" data-arg="-1" aria-label="하루 줄이기" ${v <= 1 ? 'disabled' : ''}><img src="${A('ic-minus')}" width="20" height="20" alt=""></button><div class="v"><b>${v}</b><span>일</span></div><button data-act="${act}" data-arg="1" aria-label="하루 늘리기" ${v >= 30 ? 'disabled' : ''}><img src="${A('ic-plus-dark')}" width="20" height="20" alt=""></button></div>`;
+
+/* ------------------------- 07 소식 ------------------------- */
+function noteCard(n) {
+  const icon = n.type === 'alert' ? 'ic-alert-red' : n.type === 'temp' ? 'ic-thermo-yellow' : n.type === 'share' ? 'ic-share-blue' : 'ic-clock';
+  return `<button class="note ${n.type} ${n.unread ? 'unread' : ''}" data-act="note" data-arg="${n.id}"><span class="ic"><img src="${A(icon)}" width="20" height="20" alt=""></span><span class="tx"><b>${esc(n.title)}</b><span>${esc(n.sub)}</span></span><time>${esc(n.time)}</time></button>`;
+}
+function vNews() {
+  const unread = S.notes.some(n => n.unread);
+  const head = `<div class="row between"><p class="h26 t">냉장고 소식</p><div class="seg" role="tablist"><button class="${S.newsTab === 'alert' ? 'on' : ''}" data-act="ntab" data-arg="alert" role="tab">알림</button><button class="${S.newsTab === 'temp' ? 'on' : ''}" data-act="ntab" data-arg="temp" role="tab">온도</button></div></div>`;
+  let body;
+  if (S.newsTab === 'temp') {
+    const avg = S.week.reduce((a, w) => a + w[1], 0) / S.week.length;
+    const bars = S.week.map(([d, t], i) => { const over = t > TEMP_LIMIT, h = Math.min(150, t * 15); return `<div class="bar"><div class="fill ${over ? 'over' : i === S.todayIdx ? 'today' : ''}" style="height:${h}px"></div><span class="bl ${over ? 'over' : ''}" style="bottom:${h + 4}px">${fmtT(t)}</span></div>`; }).join('');
+    body = `<div class="weekcard">
+        <p class="cap">이번 주 평균 온도</p>
+        <div class="big"><div class="num"><b>${avg.toFixed(1)}</b><span>°C</span></div><span class="lim">기준 ${TEMP_LIMIT}°C</span></div>
+        <div class="bars" role="img" aria-label="요일별 평균 온도">${bars}<div class="limit" style="bottom:${TEMP_LIMIT * 15}px"></div></div>
+        <div class="days">${S.week.map(([d], i) => `<span class="${i === S.todayIdx ? 'on' : ''}">${d}</span>`).join('')}</div>
+      </div>
+      <div class="sect"><b>오늘</b>${unread ? '<button data-act="readall">모두 읽음</button>' : ''}</div>
+      ${S.notes.slice(0, 3).map(noteCard).join('')}`;
+  } else {
+    const today = S.notes.filter(n => n.today), before = S.notes.filter(n => !n.today);
+    body = `<div class="sect"><b>오늘</b>${unread ? '<button data-act="readall">모두 읽음</button>' : ''}</div>
+      ${today.length ? today.map(noteCard).join('') : '<p class="fine">오늘 온 알림이 없어요</p>'}
+      ${before.length ? '<p class="grouplbl">이전</p>' + before.map(noteCard).join('') : ''}`;
+  }
+  return { bg: 'var(--bg)', sb: 'ink', tab: 'news', html: `<div class="newspg">${head}${body}</div>` };
+}
+
+/* ------------------------- 내 정보 ------------------------- */
+function vMe() {
+  const mine = S.boxes.filter(b => b.owner === 'me');
+  return { bg: 'var(--bg)', sb: 'ink', tab: 'me', html: `
+  <div class="mepg">
+    <p class="h26 t">내 정보</p>
+    <div class="prof"><span class="avatar"><img src="${A('logo')}" width="22" height="22" alt=""></span><div class="col"><b>수지</b><p class="meta">공용 냉장고 · 내 보관통 ${mine.length}개</p></div></div>
+    <div class="conn"><i class="dot ${S.dev.online || S.connected ? 'on' : ''}"></i><span>${S.connected ? esc(S.device ? S.device.name || '보관통' : '보관통') + ' · 블루투스 연결됨' : S.dev.online ? '보관통 ' + esc(S.dev.boxId) + ' · USB 연결됨' : '데모로 보는 중이에요'}</span>${S.dev.online && !S.connected ? '' : `<button data-act="${S.connected ? 'disconnect' : 'go'}" data-arg="connect">${S.connected ? '연결 끊기' : '연결하기'}</button>`}</div>
+    <div class="sect"><b>내 보관통</b></div>
+    <div class="mylist">${mine.map(b => { const st = stateOf(b); return `<button data-act="open" data-arg="${b.id}">${art(st, b.food, 48)}<span class="nm">${esc(b.name)}<small>보관통 ${b.id} · ${st === 'expired' ? '만료' : st === 'share' ? '나눔 중' : daysOf(b) + '일 남음'}</small></span>${pill(st)}</button>`; }).join('') || '<p class="fine" style="padding:16px">아직 보관통이 없어요</p>'}</div>
+    <div class="sect"><b>보관 규칙</b></div>
+    <div class="panel info">
+      <div><span>신선</span><b>남은 기간 ${CAUTION_DAYS + 1}일 이상 · 잎 55°</b></div>
+      <div><span>주의</span><b>남은 기간 ${CAUTION_DAYS}일 이하 · 잎 90°</b></div>
+      <div><span>만료</span><b>0일 · 잎 10° · 나눔 꺼짐</b></div>
+      <div><span>자동 잠금</span><b>나눔을 끄거나 담은 뒤 ${LOCK_SEC}초</b></div>
+      <div><span>온도 알림</span><b>${TEMP_LIMIT}°C 넘는 상태가 30분</b></div>
+    </div>
+    <div class="sect"><b>시연 도구</b></div>
+    <div class="tools"><button data-act="tool" data-arg="day">하루 지나기</button><button data-act="tool" data-arg="temp-ok">온도 정상</button><button data-act="tool" data-arg="temp-warn">온도 주의</button><button data-act="tool" data-arg="temp-spoil">고온 상함</button><button data-act="tool" data-arg="share">${(box((S.dev && S.dev.boxId) || '01') || {}).share ? '나눔 끄기' : '나눔 켜기'}</button><button class="wide" data-act="tool" data-arg="reset">처음 상태로</button></div>
+    <p class="sample">다른 사람의 보관통·나눔은 예시 데이터예요</p>
+  </div>` };
+}
+
+/* ------------------------- render ------------------------- */
+let lastRoute = '';
+function render(changed) {
+  const r = S.route;
+  const v = r === 'connect' ? vConnect() : r === 'fridge' ? vFridge() : r === 'share' ? vShare() : r === 'add' ? vAdd() : r === 'news' ? vNews() : r === 'me' ? vMe() : vBox(r.slice(4));
+  const keep = !changed && lastRoute === r ? screenEl.scrollTop : 0;
+  dev.style.background = v.bg;
+  $('#sbIcons').src = A(v.sb === 'ink' ? 'status-ink' : 'status-dark');
+  $('#sb').style.color = v.sb === 'ink' ? '#191f28' : '#0b0b0d';
+  screenEl.innerHTML = `<div class="${changed ? 'view' : ''}">${v.html}</div>`;
+  chromeEl.innerHTML = (v.tab ? tabbar(v.tab) : '') + (v.bottom ? `<div class="bottom">${v.bottom}</div>` : '');
+  screenEl.scrollTop = keep;
+  lastRoute = r;
+  screenEl.querySelectorAll('.chart').forEach(drawChart);
+  syncSide();
+}
+
+/* ------------------------- sheets + toast ------------------------- */
+const scrim = $('#scrim'), sheet = $('#sheet');
+let sheetTimer = null;
+function openSheet(html) { sheet.innerHTML = '<div class="grab"></div>' + html; scrim.classList.add('open'); const f = sheet.querySelector('button'); if (f) setTimeout(() => f.focus({preventScroll: true}), 60); }
+function closeSheet() { const was = scrim.classList.contains('open'); scrim.classList.remove('open'); clearInterval(sheetTimer); sheetTimer = null; sheetCtx = null; if (was && needRender) { needRender = false; render(); } }
+scrim.addEventListener('click', closeSheet);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && scrim.classList.contains('open')) closeSheet(); });
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
+
+/* ------------------------- device (BLE) ------------------------- */
+async function connectBLE() {
+  if (S.connected) { go('fridge'); return; }
+  if (!navigator.bluetooth) {
+    const why = window.isSecureContext
+      ? '이 브라우저는 블루투스 웹 연결을 지원하지 않아요. 노트북의 크롬이나 엣지, 또는 안드로이드 크롬에서 열어 주세요. (아이폰은 지원하지 않아요)'
+      : '크롬은 보안 때문에 localhost나 https 주소에서만 블루투스를 허용해요. 노트북 크롬에서 http://localhost:8080 으로 열거나, 안드로이드 크롬 주소창에 chrome://flags 를 열고 “Insecure origins treated as secure”에 ' + esc(location.origin) + ' 를 넣고 다시 시작해 주세요.';
+    openSheet(`<h3>여기선 블루투스를 쓸 수 없어요</h3><p class="desc">${why}</p><div class="acts"><button class="btn primary" data-act="go" data-arg="fridge">데모로 둘러보기</button><button class="btn ghost" data-act="close">닫기</button></div>`);
+    return;
+  }
+  try {
+    const device = await navigator.bluetooth.requestDevice({filters: [{namePrefix: 'FRESH'}, {services: [NUS]}], optionalServices: [NUS]});
+    toast('보관통에 연결하는 중…');
+    const server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(NUS);
+    const tx = await svc.getCharacteristic(NUS_TX);
+    S.rx = await svc.getCharacteristic(NUS_RX);
+    let buf = '';
+    tx.addEventListener('characteristicvaluechanged', e => { buf += new TextDecoder().decode(e.target.value); let i; while ((i = buf.indexOf('\n')) >= 0) { handleLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); } });
+    await tx.startNotifications();
+    device.addEventListener('gattserverdisconnected', () => { S.connected = false; S.rx = null; toast('보관통 연결이 끊겼어요'); render(); });
+    S.connected = true; S.device = device;
+    toast((device.name || '보관통') + '에 연결했어요');
+    pumpCommands();
+    go('fridge');
+  } catch (err) {
+    toast(err && err.name === 'NotFoundError' ? '연결을 취소했어요' : '연결하지 못했어요 · 데모로 볼 수 있어요');
+  }
+}
+// 블루투스로 보관통에 명령 쓰기: 한 번에 하나씩, 20바이트씩
+let writeChain = Promise.resolve();
+function send(line) {
+  if (!S.rx) return Promise.resolve();
+  const rx = S.rx, data = new TextEncoder().encode(line + '\n');
+  writeChain = writeChain.then(async () => {
+    for (let i = 0; i < data.length; i += 20) {
+      const part = data.slice(i, i + 20);
+      if (rx.writeValueWithResponse) await rx.writeValueWithResponse(part); else await rx.writeValue(part);
+    }
+  }).catch(() => {});
+  return writeChain;
+}
+// 블루투스로 연결돼 있는 동안, 이 화면이 브리지 역할: 서버의 명령을 받아 보관통으로 보내요
+let pumping = false;
+async function pumpCommands() {
+  if (pumping) return;
+  pumping = true;
+  while (S.connected && S.rx) {
+    try {
+      const r = await fetch('/api/device/commands');
+      const j = await r.json();
+      for (const c of j.commands || []) await send(c);
+    } catch (e) { await new Promise(res => setTimeout(res, 2000)); }
+  }
+  pumping = false;
+}
+// 휴대폰 블루투스로 받은 보관통 줄은 서버로 넘겨요 (USB 브리지와 같은 형식)
+let bleLines = [], bleT = null;
+function handleLine(line) {
+  if (!line) return;
+  if (line.startsWith('[앱 알림]')) toast(line);
+  bleLines.push(line);
+  clearTimeout(bleT);
+  bleT = setTimeout(() => { const lines = bleLines.splice(0); api('POST', '/api/device/lines', {lines}); }, 80);
+}
+
+/* ------------------------- actions (서버에 요청) ------------------------- */
+async function setShare(b, on) {
+  const j = await api('POST', '/api/boxes/' + b.id + '/share', {on});
+  if (!j) return;
+  if (j.pending) { toast('보관통에 ' + (on ? '나눔 켜기' : '나눔 끄기') + '를 보냈어요'); render(); return; }
+  closeSheet();
+  toast(on ? '나눔을 켰어요 · LED가 파랑으로 바뀌어요' : '나눔을 껐어요 · 10초 뒤 잠겨요');
+  render();
+}
+async function runTool(k) {
+  const before = S.hot;
+  const j = await api('POST', '/api/tools/' + k);
+  if (!j) return;
+  if (k === 'reset') { S.draft = null; S.stack = []; S.route = 'fridge'; try { history.replaceState(null, '', '#fridge'); } catch (e) {} toast('처음 상태로 되돌렸어요'); render(true); return; }
+  const TOOL_MSG = {
+    day: '하루가 지났어요',
+    share: j.on ? '나눔을 켰어요 · 보관통 파랑, 열린 상태 유지' : '나눔을 껐어요 · 10초 뒤 잠겨요',
+    'temp-ok': '온도 정상 4.2°C · 보관통 초록, 잎 55°',
+    'temp-warn': '12°C가 30분 계속 · 보관통 노랑, 잎 90° (상할 수 있어요)',
+    'temp-spoil': '15°C 고온으로 상했어요 · 보관통 빨강, 잎 10°'
+  };
+  toast(TOOL_MSG[k] || (!before ? '냉장고 온도를 9.1°C로 올렸어요' : '온도를 4.2°C로 되돌렸어요'));
+  render();
+}
+function shareSheet(id) {
+  const b = box(id); if (!b) return;
+  if (stateOf(b) === 'expired') { toast('만료 상태라 나눔을 켤 수 없어요'); return; }
+  const on = !b.share; let left = 10;
+  openSheet(`<h3>${on ? '나눔으로 바꿔요' : '나눔을 꺼요'}</h3><p class="desc">${isDevBox(b) ? '보관통에 등록 카드를 대고 10초 안에 보관통 버튼을 눌러 주세요. 바뀌면 이 창이 저절로 닫혀요.' : '보관통 NFC에 휴대폰을 태그하고 10초 안에 보관통 버튼을 눌러 주세요.'}</p>
+    <p class="count"><span id="cd">10</span><small>초</small></p>
+    <div class="steps"><div><i>1</i>보관통 ${b.id} 앞면에 휴대폰 태그</div><div><i>2</i>보관통 버튼 한 번 누르기</div></div>
+    <div class="acts"><button class="btn ${on ? 'blue' : 'primary'}" data-act="shareok" data-arg="${b.id}">태그하고 버튼 눌렀어요</button><button class="btn ghost" data-act="close">취소</button></div>`);
+  sheetCtx = {type: 'share', id: b.id, want: on};
+  sheetTimer = setInterval(() => { left--; const c = $('#cd'); if (c) c.textContent = Math.max(0, left); if (left <= 0) { closeSheet(); toast('10초가 지났어요 · 다시 해 주세요'); } }, 1000);
+}
+function daysSheet(id) {
+  const b = box(id); S.tmpDays = Math.max(1, daysOf(b) || 1);
+  const draw = () => openSheet(`<h3>남은 기간 바꾸기</h3><p class="desc">보관통에도 같은 기간이 보내져요.</p>${stepper(S.tmpDays, 'tstep')}<div class="acts" style="margin-top:18px"><button class="btn primary" data-act="daysok" data-arg="${b.id}">${S.tmpDays}일로 바꾸기</button></div>`);
+  S.redrawDays = draw; draw();
+}
+function moreSheet(id) {
+  const b = box(id), st = stateOf(b), mine = b.owner === 'me';
+  const rows = mine
+    ? `<button class="pickrow" data-act="lidopen" data-arg="${b.id}"><span class="nm">뚜껑 열기<small>보관통 태그와 같아요 · ${LOCK_SEC}초 뒤 잠겨요</small></span></button>
+       ${st !== 'expired' ? `<button class="pickrow" data-act="sharesheet" data-arg="${b.id}"><span class="nm">${b.share ? '나눔 끄기' : '나눔 켜기'}</span></button>` : ''}
+       <button class="pickrow" data-act="emptybox" data-arg="${b.id}"><span class="nm" style="color:#c02a2a">보관통 비우기<small>냉장고에서 이 보관통을 빼요</small></span></button>`
+    : `<p class="desc">${esc(b.owner)}님의 보관통이에요. 나눔 중일 때만 가져가기 요청을 할 수 있어요.</p>`;
+  openSheet(`<h3>보관통 ${b.id}</h3>${rows}`);
+}
+function sharePick(id) {
+  const x = feed().find(f => f.id === id) || S.others.find(f => f.id === id); if (!x) return;
+  const r = S.reserved[x.id];
+  openSheet(`<div class="shead">${art('share', x.food, 150)}<h3>${esc(x.name)}</h3><p class="meta">${esc(x.owner)} · ${esc(x.amount)} · D-${x.dday}</p></div>
+    <div class="acts">${x.mine ? `<button class="btn primary" data-act="open" data-arg="${x.boxId}">내 보관통 보기</button>` : `<button class="btn ${r ? 'ghost' : 'primary'}" data-act="reserve" data-arg="${x.id}">${r ? '가져가기 요청 취소' : '가져가기 요청'}</button>`}<button class="btn ghost" data-act="close">닫기</button></div>`);
+}
+function boxPick() {
+  const mine = S.boxes.filter(b => b.owner === 'me');
+  openSheet(`<h3>담을 보관통</h3>${mine.map(b => { const st = stateOf(b); return `<button class="pickrow" data-act="setbox" data-arg="${b.id}">${art(st, b.food, 48)}<span class="nm">보관통 ${b.id}<small>${esc(b.name)} · ${LABEL[st]}</small></span>${S.draft.boxId === b.id ? '<span class="ck">선택됨</span>' : ''}</button>`; }).join('')}
+    <button class="pickrow" data-act="setbox" data-arg="new"><span class="nm">새 보관통<small>냉장고에 보관통을 하나 더 넣어요</small></span>${S.draft.boxId === 'new' ? '<span class="ck">선택됨</span>' : ''}</button>`);
+}
+let submitting = false;
+async function submitDraft() {
+  const dr = S.draft, name = dr.name.trim(); if (!name || submitting) return;
+  submitting = true;
+  const j = await api('POST', '/api/boxes', {name, days: dr.days, boxId: dr.boxId});
+  submitting = false;
+  if (!j) return;
+  S.draft = null;
+  toast('보관통 ' + j.id + '에 ' + name + ' 담았어요');
+  S.stack = ['fridge'];
+  go('box-' + j.id, {replace: true});
+}
+
+const ACT = {
+  go: a => { closeSheet(); go(a); },
+  back: () => back(),
+  close: () => closeSheet(),
+  ble: () => connectBLE(),
+  disconnect: () => { try { S.device && S.device.gatt.disconnect(); } catch (e) {} S.connected = false; S.rx = null; render(); },
+  open: a => { closeSheet(); go('box-' + a); },
+  hfilter: a => { S.homeFilter = a; render(); },
+  newfood: () => { S.draft = newDraft(); go('add'); },
+  addbox: () => { S.draft = newDraft('new'); go('add'); },
+  refill: a => { S.draft = newDraft(a); S.draft.name = ''; go('add'); },
+  more: a => moreSheet(a),
+  sharesheet: a => shareSheet(a),
+  shareok: a => { const b = box(a); if (b) setShare(b, sheetCtx && sheetCtx.id === a ? sheetCtx.want : !b.share); },
+  dayssheet: a => daysSheet(a),
+  tstep: a => { S.tmpDays = Math.min(30, Math.max(1, S.tmpDays + +a)); S.redrawDays(); },
+  daysok: async a => { const d = S.tmpDays; const j = await api('POST', '/api/boxes/' + a + '/days', {days: d}); if (!j) return; closeSheet(); toast('남은 기간을 ' + d + '일로 바꿨어요'); render(); },
+  lidopen: async a => { const j = await api('POST', '/api/boxes/' + a + '/open'); if (!j) return; closeSheet(); if (j.pending) toast('보관통 ' + a + '을 여는 중…'); render(); },
+  emptybox: async a => { const j = await api('DELETE', '/api/boxes/' + a); if (!j) return; closeSheet(); toast('보관통 ' + a + '을 비웠어요'); S.stack = []; go('fridge', {replace: true, force: true}); },
+  reserve: async a => { const j = await api('POST', '/api/reserve', {id: a}); if (!j) return; closeSheet(); toast(j.reserved ? '가져가기 요청을 보냈어요' : '요청을 취소했어요'); render(); },
+  schip: a => { S.shareChip = a; render(); },
+  sortsheet: () => openSheet(`<h3>정렬</h3><button class="pickrow" data-act="sort" data-arg="new"><span class="nm">올린 순서</span>${S.shareSort === 'new' ? '<span class="ck">선택됨</span>' : ''}</button><button class="pickrow" data-act="sort" data-arg="due"><span class="nm">기한 임박순</span>${S.shareSort === 'due' ? '<span class="ck">선택됨</span>' : ''}</button>`),
+  sort: a => { S.shareSort = a; closeSheet(); render(); },
+  sharepick: a => sharePick(a),
+  clear: () => { S.draft.name = ''; render(); $('#fname').focus(); },
+  sug: a => { S.draft.name = a; render(); },
+  dstep: a => { S.draft.days = Math.min(30, Math.max(1, S.draft.days + +a)); render(); },
+  boxpick: () => boxPick(),
+  setbox: a => { S.draft.boxId = a; closeSheet(); render(); },
+  submit: () => submitDraft(),
+  ntab: a => { S.newsTab = a; render(); },
+  readall: () => { S.notes.forEach(n => n.unread = false); render(); api('POST', '/api/notes/read-all'); },
+  note: a => { const n = S.notes.find(x => x.id === +a); if (!n) return; n.unread = false; api('POST', '/api/notes/' + n.id + '/read'); if (n.boxId && box(n.boxId)) go('box-' + n.boxId); else render(); },
+  tool: a => runTool(a)
+};
+dev.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = ACT[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset.arg, el); } });
+dev.addEventListener('input', e => {
+  if (e.target.id === 'q') { S.shareQ = e.target.value; $('#cards').innerHTML = shareCards(); }
+  if (e.target.id === 'fname') {
+    S.draft.name = e.target.value;
+    $('#preview').innerHTML = art(draftState(S.draft), foodOf(S.draft.name), 168);
+    const s = chromeEl.querySelector('[data-act=submit]'); if (s) s.disabled = !S.draft.name.trim();
+  }
+});
+
+/* ------------------------- timers ------------------------- */
+// 잠금 카운트다운 표시 (실제 잠금은 서버·보관통이 하고 실시간으로 알려 줘요)
+setInterval(() => {
+  S.boxes.forEach(b => {
+    if (!b.lockAt) return;
+    const el = screenEl.querySelector(`[data-count="${b.id}"]`); if (el) el.textContent = secsLeft(b);
+  });
+}, 1000);
+
+// 서버 실시간 구독
+let liveOk = null;
+function onServerState(st) {
+  const prev = S.boxes;
+  applyServer(st);
+  // 잠긴 보관통 알려 주기
+  prev.forEach(p => { const b = box(p.id); if (b && !p.locked && b.locked && S.route === 'box-' + b.id) toast('보관통 ' + b.id + '이 잠겼어요'); });
+  // 나눔 창: 보관통에서 실제로 바뀌면 저절로 닫기
+  if (sheetCtx && sheetCtx.type === 'share') {
+    const b = box(sheetCtx.id);
+    if (b && !!b.share === sheetCtx.want) { const on = sheetCtx.want; closeSheet(); toast(on ? '나눔을 켰어요 · LED가 파랑으로 바뀌어요' : '나눔을 껐어요 · 10초 뒤 잠겨요'); }
+  }
+  syncConsole();
+  if (scrim.classList.contains('open')) { needRender = true; return; }
+  const a = document.activeElement;
+  if (a && a.id === 'q') { const c = $('#cards'); if (c) c.innerHTML = shareCards(); return; }
+  if (S.route === 'add') return;           // 음식 이름을 쓰는 중에는 화면을 다시 그리지 않아요
+  render();
+}
+function connectLive() {
+  if (!window.EventSource || location.protocol === 'file:') {
+    toast('server.js 로 연 주소(http://localhost:8080)에서 열어 주세요');
+    return;
+  }
+  const es = new EventSource('/api/events');
+  es.onmessage = e => { try { onServerState(JSON.parse(e.data)); } catch (err) {} if (liveOk === false) toast('서버와 다시 연결됐어요'); liveOk = true; };
+  es.onerror = () => { if (liveOk) toast('서버와 연결이 끊겼어요 · 다시 연결하는 중'); liveOk = false; syncConsole(); };
+}
+
+/* ------------------------- side panel + fit ------------------------- */
+const SIDE = [['connect', '01 연결'], ['fridge', '02 우리집 냉장고'], ['box-01', '03 보관통 상세 · 신선'], ['box-02', '04 보관통 상세 · 만료'], ['share', '05 나눔'], ['add', '06 음식 담기'], ['news', '07 냉장고 소식'], ['me', '내 정보']];
+function syncSide() {
+  $('#sideList').innerHTML = SIDE.filter(([r]) => !r.startsWith('box-') || box(r.slice(4))).map(([r, l]) => `<button data-side="${r}" aria-current="${S.route === r}">${l}<small>›</small></button>`).join('');
+}
+document.querySelector('.side').addEventListener('click', e => {
+  const s = e.target.closest('[data-side]'); if (s) { closeSheet(); const r = s.dataset.side; if (r === 'add') S.draft = S.draft || newDraft(); go(r, {force: true}); }
+  const t = e.target.closest('[data-tool]'); if (t) runTool(t.dataset.tool);
+  const q = e.target.closest('[data-cmd]'); if (q) sendCmd(q.dataset.cmd);
+});
+// 보관통 명령 창: 시리얼 명령(t 5, d 3, s …)을 브리지로 보내요
+function syncConsole() {
+  const st = $('#devState'), log = $('#devLog'); if (!st || !log) return;
+  st.innerHTML = liveOk === false ? '<i class="dot"></i>서버 연결 끊김' : S.dev.online ? `<i class="dot on"></i>보관통 ${esc(S.dev.boxId)} 연결됨` : S.dev.bridge ? '<i class="dot"></i>브리지 켜짐 · 보관통 응답 없음' : '<i class="dot"></i>보관통 연결 안 됨 (bridge.py)';
+  const lines = (S.dev.log || []).slice(-8).map(l => `<div class="${l.dir}">${l.dir === 'out' ? '› ' : ''}${esc(l.text)}</div>`).join('');
+  if (log.dataset.v !== lines) { log.dataset.v = lines; log.innerHTML = lines || '<div class="in">아직 받은 줄이 없어요</div>'; log.scrollTop = log.scrollHeight; }
+}
+async function sendCmd(line) {
+  line = (line || '').trim(); if (!line) return;
+  const j = await api('POST', '/api/device/command', {line});
+  if (j && !j.online) toast('보관통이 연결되면 바로 보내요');
+}
+$('#devForm').addEventListener('submit', e => { e.preventDefault(); const i = $('#devCmd'); sendCmd(i.value); i.value = ''; });
+const fit = () => { if (innerWidth <= 500) { dev.style.transform = ''; return; } const side = innerWidth >= 980 ? 316 : 0; const s = Math.min(1, (innerHeight - 40) / 864, (innerWidth - 40 - side) / 410); dev.style.transform = s < 1 ? `scale(${s.toFixed(3)})` : ''; dev.style.margin = s < 1 ? `${-(844 * (1 - s)) / 2}px ${-(390 * (1 - s)) / 2}px` : ''; };
+window.addEventListener('resize', () => { fit(); screenEl.querySelectorAll('.chart').forEach(drawChart); });
+fit();
+
+S.route = parseHash();
+render(true);
+fetch('/api/state').then(r => r.json()).then(st => { applyServer(st); S.route = parseHash(); if (S.route === 'add') S.draft = newDraft(); render(true); syncConsole(); }).catch(() => {});
+connectLive();
+}
+</script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="redf" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".165 .3245 .0605 0 .45  .2 .393 .073 0 0  .2 .393 .073 0 0  0 0 0 1 0"/></filter></svg></body>
+</html>
